@@ -1,0 +1,1529 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+
+    <title>WebGIS Analisis Tata Ruang dan Pertanahan — Provinsi Jambi</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="css/leaflet.css">
+    <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+    <link rel="stylesheet" href="css/qgis2web.css">
+    <link rel="stylesheet" href="css/fontawesome-all.min.css">
+    <link rel="stylesheet" href="css/leaflet.photon.css">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+    /* ============================================================
+       RESET & BASE — Graphite GIS Pro
+       ArcGIS Pro · QGIS Dark · VS Code · GitHub Dark
+       GlassSurface/GradualBlur: surface depth as visual reference,
+       translated into layered flat graphite + precise border work.
+    ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+        /* Surfaces — 6 levels, darkest to lightest */
+        --bg:            #111111;
+        --sidebar:       #1A1A1A;
+        --topbar-bg:     #161616;
+        --card:          #222222;
+        --card-2:        #282828;
+        --card-3:        #2F2F2F;
+        --popup-bg:      #1E1E1E;
+        --popup-key-bg:  #1A1A1A;
+
+        /* Borders — 3 levels */
+        --border-lo:     #262626;
+        --border:        #333333;
+        --border-hi:     #444444;
+
+        /* Text */
+        --text:          #F0F0F0;
+        --text-sec:      #C8C8C8;
+        --text-muted:    #888888;
+        --text-dim:      #505050;
+
+        /* Accent — GIS cartographic green */
+        --accent:        #7CB342;
+        --accent-h:      #8BC34A;
+        --accent-dark:   #558B2F;
+        --accent-dim:    rgba(124,179,66,0.12);
+        --accent-dim2:   rgba(124,179,66,0.06);
+        --accent-border: rgba(124,179,66,0.28);
+
+        /* Status */
+        --ok:            #66BB6A;
+        --ok-dim:        rgba(102,187,106,0.12);
+        --ok-border:     rgba(102,187,106,0.25);
+        --warn:          #FFA726;
+        --warn-dim:      rgba(255,167,38,0.12);
+        --warn-border:   rgba(255,167,38,0.25);
+        --danger:        #EF5350;
+        --danger-dim:    rgba(239,83,80,0.12);
+        --danger-border: rgba(239,83,80,0.25);
+
+        /* Layout */
+        --sidebar-w:     292px;
+        --topbar-h:      40px;
+
+        /* Motion */
+        --t:             150ms ease;
+        --t-med:         200ms ease;
+        --t-slow:        220ms ease;
+
+        /* Geometry — desktop GIS: flat, tight */
+        --r:             3px;
+        --r-sm:          2px;
+        --r-xs:          1px;
+
+        /* Shadows */
+        --shadow-sm:     0 1px 3px rgba(0,0,0,0.45);
+        --shadow-md:     0 2px 8px rgba(0,0,0,0.55), 0 1px 2px rgba(0,0,0,0.65);
+        --shadow-lg:     0 4px 20px rgba(0,0,0,0.65), 0 1px 4px rgba(0,0,0,0.7);
+    }
+
+    html, body {
+        width: 100%; height: 100%;
+        overflow: hidden;
+        font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+        font-size: 12.5px;
+        line-height: 1.5;
+        background: var(--bg);
+        color: var(--text);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ============================================================
+       APP SHELL
+    ============================================================ */
+    #app {
+        display: flex;
+        width: 100%; height: 100%;
+        position: relative;
+    }
+
+    /* ============================================================
+       SIDEBAR
+       Three depth levels: header #161616, body #1A1A1A, cards #222222
+       Inspired by GlassSurface layered surface separation —
+       achieved here through color stepping without blur.
+    ============================================================ */
+    #sidebar {
+        width: var(--sidebar-w);
+        height: 100%;
+        background: var(--sidebar);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        overflow: hidden;
+        transition: width var(--t-slow);
+        z-index: 1001;
+    }
+    #sidebar.collapsed { width: 0; }
+
+    /* Header — deepest surface */
+    .sidebar-header {
+        background: #161616;
+        border-bottom: 1px solid var(--border);
+        flex-shrink: 0;
+    }
+
+    .brand-block {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 11px 13px 10px;
+    }
+
+    .brand-mark {
+        width: 29px; height: 29px;
+        background: var(--accent);
+        border-radius: var(--r);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: var(--shadow-sm);
+    }
+    .brand-mark svg {
+        width: 15px; height: 15px;
+        fill: none;
+        stroke: rgba(255,255,255,0.95);
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .brand-text { min-width: 0; flex: 1; }
+
+    .brand-name {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--text);
+        line-height: 1.25;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        letter-spacing: 0.05px;
+    }
+    .brand-region {
+        font-size: 9.5px;
+        font-weight: 600;
+        color: var(--accent);
+        text-transform: uppercase;
+        letter-spacing: 0.7px;
+        margin-top: 1px;
+    }
+
+    /* Context strip below brand */
+    .brand-context {
+        padding: 6px 13px 8px;
+        border-top: 1px solid var(--border-lo);
+        background: #181818;
+        font-size: 10px;
+        color: var(--text-muted);
+        line-height: 1.6;
+    }
+
+    /* Scrollable body — GradualBlur scroll-fade via CSS mask */
+    .sidebar-body {
+        flex: 1;
+        overflow-y: auto;
+        overflow-x: hidden;
+        scrollbar-width: thin;
+        scrollbar-color: #333 transparent;
+        -webkit-mask-image: linear-gradient(
+            to bottom,
+            transparent 0px, black 6px,
+            black calc(100% - 6px), transparent 100%
+        );
+        mask-image: linear-gradient(
+            to bottom,
+            transparent 0px, black 6px,
+            black calc(100% - 6px), transparent 100%
+        );
+    }
+    .sidebar-body::-webkit-scrollbar { width: 3px; }
+    .sidebar-body::-webkit-scrollbar-thumb { background: #333; }
+
+    /* Panel section */
+    .panel {
+        border-bottom: 1px solid var(--border-lo);
+        padding: 10px 11px 11px;
+    }
+    .panel:last-child { border-bottom: none; }
+
+    /* Panel heading — ArcGIS panel label */
+    .panel-hd {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-bottom: 8px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid var(--border-lo);
+    }
+    .panel-hd-line {
+        width: 2px; height: 10px;
+        background: var(--accent);
+        flex-shrink: 0;
+    }
+    .panel-hd-label {
+        font-size: 8.5px;
+        font-weight: 700;
+        letter-spacing: 1.4px;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        flex: 1;
+    }
+
+    /* ============================================================
+       FIELD SWITCHER
+    ============================================================ */
+    .field-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .field-btn {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 7px 8px;
+        border-radius: var(--r);
+        border: 1px solid transparent;
+        background: transparent;
+        cursor: pointer;
+        transition: background var(--t), border-color var(--t), color var(--t);
+        width: 100%;
+        text-align: left;
+        color: var(--text-muted);
+        font-family: inherit;
+    }
+    .field-btn:hover {
+        background: var(--card);
+        border-color: var(--border-lo);
+        color: var(--text-sec);
+    }
+    .field-btn.active {
+        background: var(--accent-dim2);
+        border-color: var(--accent-border);
+        color: var(--text);
+    }
+
+    /* Square checkbox — GIS layer indicator */
+    .fi {
+        width: 12px; height: 12px;
+        border: 1.5px solid var(--border-hi);
+        border-radius: var(--r-xs);
+        flex-shrink: 0;
+        transition: background var(--t), border-color var(--t);
+        background: var(--card-2);
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .field-btn.active .fi {
+        background: var(--accent);
+        border-color: var(--accent);
+    }
+    .field-btn.active .fi::after {
+        content: '';
+        display: block;
+        width: 5px; height: 3.5px;
+        border-left: 1.5px solid #fff;
+        border-bottom: 1.5px solid #fff;
+        transform: rotate(-46deg) translate(0.5px, -0.5px);
+    }
+
+    .fb-text { flex: 1; min-width: 0; }
+    .fb-name {
+        font-size: 11.5px;
+        font-weight: 500;
+        line-height: 1.3;
+        color: inherit;
+    }
+    .fb-key {
+        font-size: 9.5px;
+        color: var(--text-dim);
+        font-family: 'Consolas', 'Courier New', monospace;
+        margin-top: 1px;
+    }
+    .field-btn.active .fb-name { color: var(--accent-h); font-weight: 600; }
+    .field-btn.active .fb-key  { color: var(--accent-dark); }
+
+    /* ============================================================
+       LEGEND
+    ============================================================ */
+    #legend-container {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+    }
+
+    .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 6px;
+        border-radius: var(--r);
+        cursor: default;
+        transition: background var(--t);
+    }
+    .legend-item:hover { background: var(--card); }
+
+    .legend-swatch {
+        width: 11px; height: 11px;
+        border-radius: var(--r-xs);
+        flex-shrink: 0;
+        border: 1px solid rgba(0,0,0,0.3);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.07);
+    }
+    .legend-label {
+        font-size: 11px;
+        color: var(--text-sec);
+        flex: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .legend-count {
+        font-size: 9.5px;
+        color: var(--text-dim);
+        font-family: 'Consolas', 'Courier New', monospace;
+        min-width: 18px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* ============================================================
+       STATISTICS
+    ============================================================ */
+    .stats-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 5px;
+    }
+
+    .stat-card {
+        background: var(--card-2);
+        border: 1px solid var(--border-lo);
+        border-radius: var(--r);
+        padding: 8px 9px 7px;
+        transition: border-color var(--t);
+        /* Inset top highlight — GlassSurface surface cue, no blur */
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.035);
+    }
+    .stat-card:hover { border-color: var(--border); }
+    .stat-card.full  { grid-column: 1 / -1; }
+
+    .stat-value {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--text);
+        line-height: 1.1;
+        margin-bottom: 3px;
+        font-family: 'Consolas', 'Courier New', monospace;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.5px;
+    }
+    .stat-label {
+        font-size: 8.5px;
+        font-weight: 700;
+        color: var(--text-dim);
+        text-transform: uppercase;
+        letter-spacing: 0.9px;
+    }
+    .stat-dominant {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--accent);
+        line-height: 1.3;
+        margin-bottom: 3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .stat-theme {
+        background: var(--accent-dim2);
+        border-color: var(--accent-border);
+    }
+    .stat-theme-val {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--accent-h);
+        margin-bottom: 3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* ============================================================
+       BASEMAP SWITCHER
+    ============================================================ */
+    .basemap-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+    }
+
+    .basemap-btn {
+        padding: 7px 5px 6px;
+        border-radius: var(--r);
+        border: 1px solid var(--border-lo);
+        background: var(--card-2);
+        cursor: pointer;
+        font-size: 10.5px;
+        font-weight: 500;
+        color: var(--text-muted);
+        font-family: inherit;
+        transition: background var(--t), border-color var(--t), color var(--t);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        line-height: 1.2;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.025);
+    }
+    .basemap-btn:hover {
+        background: var(--card-3);
+        border-color: var(--border-hi);
+        color: var(--text-sec);
+    }
+    .basemap-btn.active {
+        background: var(--accent-dim);
+        border-color: var(--accent-border);
+        color: var(--accent-h);
+        font-weight: 600;
+    }
+
+    /* SVG basemap glyph */
+    .bm-icon {
+        width: 16px; height: 12px;
+        opacity: 0.5;
+        flex-shrink: 0;
+        display: flex; align-items: center;
+    }
+    .bm-icon svg { width: 16px; height: 12px; }
+    .basemap-btn.active .bm-icon { opacity: 0.85; }
+
+    /* Sidebar footer */
+    .sidebar-footer {
+        padding: 7px 13px 8px;
+        border-top: 1px solid var(--border-lo);
+        flex-shrink: 0;
+        background: #161616;
+    }
+    .sidebar-footer p {
+        font-size: 9.5px;
+        color: var(--text-dim);
+        line-height: 1.7;
+    }
+    .sidebar-footer strong { color: var(--text-muted); font-weight: 600; }
+
+    /* ============================================================
+       MAP CONTAINER
+    ============================================================ */
+    #map-wrap {
+        flex: 1;
+        position: relative;
+        overflow: hidden;
+        background: var(--bg);
+    }
+    #map { width: 100%; height: 100%; }
+
+    /* ============================================================
+       TOPBAR — application toolbar strip
+       VS Code title bar / ArcGIS ribbon inspiration
+    ============================================================ */
+    #topbar {
+        position: absolute;
+        top: 0; left: 0; right: 0;
+        height: var(--topbar-h);
+        background: var(--topbar-bg);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        gap: 0;
+        padding: 0 6px;
+        z-index: 900;
+        box-shadow: 0 1px 5px rgba(0,0,0,0.6);
+    }
+
+    .tb-sep {
+        width: 1px; height: 18px;
+        background: var(--border);
+        flex-shrink: 0;
+        margin: 0 5px;
+    }
+
+    #sidebar-toggle {
+        width: 30px; height: 30px;
+        border-radius: var(--r);
+        border: 1px solid transparent;
+        background: transparent;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        color: var(--text-muted);
+        transition: background var(--t), border-color var(--t), color var(--t);
+    }
+    #sidebar-toggle:hover {
+        background: var(--card);
+        border-color: var(--border-lo);
+        color: var(--text-sec);
+    }
+    #sidebar-toggle svg {
+        width: 13px; height: 10px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: square;
+    }
+
+    /* Search */
+    #search-wrap {
+        flex: 1;
+        max-width: 300px;
+        position: relative;
+        margin-left: 2px;
+    }
+    .search-icon {
+        position: absolute;
+        left: 7px; top: 50%;
+        transform: translateY(-50%);
+        width: 12px; height: 12px;
+        stroke: var(--text-dim);
+        stroke-width: 1.8;
+        fill: none;
+        pointer-events: none;
+    }
+    #search-input {
+        width: 100%;
+        height: 26px;
+        background: var(--card-2);
+        border: 1px solid var(--border-lo);
+        border-radius: var(--r);
+        padding: 0 8px 0 25px;
+        font-size: 11.5px;
+        font-family: inherit;
+        color: var(--text);
+        outline: none;
+        transition: border-color var(--t), background var(--t);
+    }
+    #search-input::placeholder { color: var(--text-dim); }
+    #search-input:focus {
+        border-color: var(--accent-border);
+        background: #252525;
+    }
+
+    #search-results {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0; right: 0;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--r);
+        display: none;
+        overflow: hidden;
+        box-shadow: var(--shadow-lg);
+        z-index: 999;
+        max-height: 220px;
+        overflow-y: auto;
+    }
+    .search-result-item {
+        padding: 6px 11px;
+        font-size: 11.5px;
+        cursor: pointer;
+        border-bottom: 1px solid var(--border-lo);
+        transition: background var(--t);
+        color: var(--text-sec);
+    }
+    .search-result-item:last-child { border-bottom: none; }
+    .search-result-item:hover { background: var(--card-3); color: var(--text); }
+    .search-result-item strong { display: block; color: var(--text); font-weight: 600; margin-bottom: 1px; }
+    .search-result-sub { font-size: 10px; color: var(--text-dim); }
+
+    /* Theme badge */
+    #active-theme-badge {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 8px;
+        border-radius: var(--r);
+        background: var(--accent-dim);
+        border: 1px solid var(--accent-border);
+        font-size: 10px;
+        font-weight: 600;
+        color: var(--accent-h);
+        flex-shrink: 0;
+        white-space: nowrap;
+        letter-spacing: 0.1px;
+    }
+    .theme-dot {
+        width: 5px; height: 5px;
+        border-radius: 50%;
+        background: var(--accent);
+        flex-shrink: 0;
+    }
+
+    /* Zoom controls */
+    #zoom-controls {
+        display: flex;
+        border: 1px solid var(--border-lo);
+        border-radius: var(--r);
+        overflow: hidden;
+        flex-shrink: 0;
+        background: var(--card-2);
+    }
+    .zoom-btn {
+        width: 28px; height: 28px;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        color: var(--text-muted);
+        font-size: 17px;
+        font-weight: 300;
+        font-family: inherit;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background var(--t), color var(--t);
+        line-height: 1;
+    }
+    #zoom-in { border-right: 1px solid var(--border-lo); }
+    .zoom-btn:hover { background: var(--card-3); color: var(--text); }
+
+    /* ============================================================
+       POPUP — attribute table information card
+       Accent left stripe from GlassSurface border treatment.
+       Key/value rows like VS Code settings / ArcGIS identify panel.
+    ============================================================ */
+    .leaflet-popup-content-wrapper {
+        background: var(--popup-bg) !important;
+        border: 1px solid var(--border) !important;
+        border-radius: var(--r) !important;
+        box-shadow: var(--shadow-lg) !important;
+        padding: 0 !important;
+        overflow: hidden;
+    }
+    .leaflet-popup-tip-container { display: none !important; }
+    .leaflet-popup-close-button {
+        top: 6px !important; right: 6px !important;
+        color: var(--text-dim) !important;
+        font-size: 13px !important;
+        width: 18px !important; height: 18px !important;
+        line-height: 18px !important;
+        border-radius: var(--r-sm) !important;
+        transition: color var(--t), background var(--t) !important;
+    }
+    .leaflet-popup-close-button:hover {
+        color: var(--text) !important;
+        background: var(--card) !important;
+    }
+    .leaflet-popup-content {
+        margin: 0 !important;
+        width: 258px !important;
+        font-family: 'Inter', 'Segoe UI', sans-serif !important;
+    }
+
+    .pc-head {
+        padding: 9px 24px 8px 11px;
+        background: var(--popup-key-bg);
+        border-bottom: 1px solid var(--border);
+        border-left: 3px solid var(--accent);
+    }
+    .pc-title {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--text);
+        line-height: 1.3;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .pc-sub {
+        font-size: 9.5px;
+        color: var(--text-dim);
+        margin-top: 1px;
+    }
+
+    .pc-body { padding: 0; }
+
+    .pc-row {
+        display: flex;
+        align-items: stretch;
+        border-bottom: 1px solid var(--border-lo);
+        min-height: 26px;
+    }
+    .pc-row:last-child { border-bottom: none; }
+
+    .pc-key {
+        width: 84px; min-width: 84px;
+        padding: 5px 7px 5px 11px;
+        background: var(--popup-key-bg);
+        border-right: 1px solid var(--border-lo);
+        font-size: 8.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: var(--text-muted);
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+    }
+    .pc-val {
+        padding: 5px 8px;
+        font-size: 11px;
+        font-weight: 500;
+        color: var(--text);
+        display: flex;
+        align-items: center;
+        flex: 1;
+        line-height: 1.35;
+    }
+
+    .pb {
+        display: inline-block;
+        padding: 1px 5px;
+        border-radius: var(--r-sm);
+        font-size: 9px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+    }
+    .pb-ok     { background: var(--ok-dim);     color: var(--ok);     border: 1px solid var(--ok-border); }
+    .pb-danger { background: var(--danger-dim);  color: var(--danger); border: 1px solid var(--danger-border); }
+    .pb-warn   { background: var(--warn-dim);    color: var(--warn);   border: 1px solid var(--warn-border); }
+
+    .pc-foot {
+        padding: 5px 11px;
+        background: var(--popup-key-bg);
+        border-top: 1px solid var(--border-lo);
+        font-size: 9px;
+        color: var(--text-dim);
+    }
+
+    /* ============================================================
+       LOADING SCREEN
+    ============================================================ */
+    #loading {
+        position: fixed; inset: 0;
+        background: var(--bg);
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 13px;
+        transition: opacity 0.25s ease;
+    }
+    #loading.hide { opacity: 0; pointer-events: none; }
+
+    .ld-mark {
+        width: 38px; height: 38px;
+        background: var(--accent);
+        border-radius: var(--r);
+        display: flex; align-items: center; justify-content: center;
+        box-shadow: var(--shadow-md);
+    }
+    .ld-mark svg {
+        width: 21px; height: 21px;
+        fill: none; stroke: #fff; stroke-width: 2;
+        stroke-linecap: round; stroke-linejoin: round;
+    }
+    .ld-title {
+        font-size: 12px; font-weight: 700;
+        color: var(--text); letter-spacing: 0.1px; text-align: center;
+    }
+    .ld-sub {
+        font-size: 10px; color: var(--text-muted);
+        text-align: center; margin-top: -5px;
+    }
+    .ld-bar {
+        width: 110px; height: 2px;
+        background: var(--border); overflow: hidden;
+    }
+    .ld-bar-fill {
+        width: 0; height: 100%;
+        background: var(--accent);
+        animation: ld-fill 1.25s ease forwards;
+    }
+    @keyframes ld-fill { to { width: 100%; } }
+
+    /* ============================================================
+       RESPONSIVE
+    ============================================================ */
+    @media (max-width: 768px) {
+        :root { --sidebar-w: 272px; }
+        #sidebar {
+            position: absolute;
+            top: 0; left: 0; bottom: 0;
+            z-index: 1002;
+        }
+        #sidebar.collapsed {
+            transform: translateX(-100%);
+            width: var(--sidebar-w);
+        }
+        #active-theme-badge { display: none; }
+    }
+    @media (max-width: 480px) {
+        :root { --sidebar-w: 252px; }
+        .stats-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ============================================================
+       LEAFLET OVERRIDES
+    ============================================================ */
+    .leaflet-top, .leaflet-bottom { display: none !important; }
+    .leaflet-control-attribution { display: none !important; }
+    .leaflet-container { background: #0C0C0C !important; }
+    .leaflet-tile-pane { opacity: 1; }
+    </style>
+</head>
+<body>
+
+<!-- ============================================================
+     LOADING SCREEN
+============================================================ -->
+<div id="loading">
+    <div class="ld-mark">
+        <!-- Triangulated GIS mark — no emojis, no illustrations -->
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="12,3 21,19 3,19" stroke-linejoin="round"/>
+            <line x1="12" y1="10" x2="12" y2="15"/>
+            <circle cx="12" cy="17" r="1" fill="white" stroke="none"/>
+        </svg>
+    </div>
+    <div class="ld-title">WebGIS Provinsi Jambi</div>
+    <div class="ld-sub">Analisis Tata Ruang &amp; Pertanahan</div>
+    <div class="ld-bar"><div class="ld-bar-fill"></div></div>
+</div>
+
+<!-- ============================================================
+     APP ROOT
+============================================================ -->
+<div id="app">
+
+<!-- ================================================================
+     SIDEBAR — Left panel: brand · theme selector · legend · stats
+================================================================ -->
+<aside id="sidebar">
+
+    <!-- Header: deepest surface layer -->
+    <div class="sidebar-header">
+        <div class="brand-block">
+            <!-- Geometric GIS mark: no emoji, no AI illustration -->
+            <div class="brand-mark">
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <polygon points="12,3 21,19 3,19" stroke-linejoin="round"/>
+                    <circle cx="12" cy="15" r="2.2" fill="rgba(255,255,255,0.9)" stroke="none"/>
+                </svg>
+            </div>
+            <div class="brand-text">
+                <div class="brand-name">WebGIS Tata Ruang &amp; Pertanahan</div>
+                <div class="brand-region">Provinsi Jambi</div>
+            </div>
+        </div>
+        <div class="brand-context">
+            Analisis kesesuaian tata ruang dan potensi konflik agraria &#8212; Provinsi Jambi
+        </div>
+    </div>
+
+    <!-- Scrollable panels body -->
+    <div class="sidebar-body">
+
+        <!-- ── TEMA PETA ── -->
+        <div class="panel">
+            <div class="panel-hd">
+                <div class="panel-hd-line"></div>
+                <div class="panel-hd-label">Tema Peta</div>
+            </div>
+            <div class="field-list">
+                <button class="field-btn active" data-field="ZONA_RTRW">
+                    <div class="fi"></div>
+                    <div class="fb-text">
+                        <div class="fb-name">Zona RTRW</div>
+                        <div class="fb-key">ZONA_RTRW</div>
+                    </div>
+                </button>
+                <button class="field-btn" data-field="LANDUSE">
+                    <div class="fi"></div>
+                    <div class="fb-text">
+                        <div class="fb-name">Penggunaan Lahan</div>
+                        <div class="fb-key">LANDUSE</div>
+                    </div>
+                </button>
+                <button class="field-btn" data-field="STATUS">
+                    <div class="fi"></div>
+                    <div class="fb-text">
+                        <div class="fb-name">Status Kesesuaian</div>
+                        <div class="fb-key">STATUS</div>
+                    </div>
+                </button>
+                <button class="field-btn" data-field="POTENSI">
+                    <div class="fi"></div>
+                    <div class="fb-text">
+                        <div class="fb-name">Potensi Konflik</div>
+                        <div class="fb-key">POTENSI</div>
+                    </div>
+                </button>
+            </div>
+        </div>
+
+        <!-- ── LEGENDA ── -->
+        <div class="panel">
+            <div class="panel-hd">
+                <div class="panel-hd-line"></div>
+                <div class="panel-hd-label">Legenda</div>
+            </div>
+            <div id="legend-container"></div>
+        </div>
+
+        <!-- ── STATISTIK ── -->
+        <div class="panel">
+            <div class="panel-hd">
+                <div class="panel-hd-line"></div>
+                <div class="panel-hd-label">Statistik</div>
+            </div>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-total">—</div>
+                    <div class="stat-label">Total Wilayah</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-classes">—</div>
+                    <div class="stat-label">Kategori</div>
+                </div>
+                <div class="stat-card full">
+                    <div class="stat-dominant" id="stat-dominant">—</div>
+                    <div class="stat-label">Kategori Dominan</div>
+                </div>
+                <div class="stat-card full stat-theme">
+                    <div class="stat-theme-val" id="stat-theme">Zona RTRW</div>
+                    <div class="stat-label">Tema Aktif</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── BASEMAP ── -->
+        <div class="panel">
+            <div class="panel-hd">
+                <div class="panel-hd-line"></div>
+                <div class="panel-hd-label">Basemap</div>
+            </div>
+            <div class="basemap-grid">
+                <!-- SVG glyphs: schematic icons, no emoji -->
+                <button class="basemap-btn active" data-bm="dark">
+                    <span class="bm-icon">
+                        <svg viewBox="0 0 16 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="16" height="12" fill="#2A2A2A" rx="1"/>
+                            <rect x="2" y="2" width="5" height="3" fill="#444" rx="0.5"/>
+                            <rect x="9" y="2" width="5" height="3" fill="#444" rx="0.5"/>
+                            <rect x="2" y="7" width="5" height="3" fill="#444" rx="0.5"/>
+                            <rect x="9" y="7" width="5" height="3" fill="#444" rx="0.5"/>
+                        </svg>
+                    </span>
+                    Dark
+                </button>
+                <button class="basemap-btn" data-bm="satellite">
+                    <span class="bm-icon">
+                        <svg viewBox="0 0 16 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="16" height="12" fill="#1B2A1B" rx="1"/>
+                            <rect x="0" y="0" width="8" height="6" fill="#2E4A2E" rx="0"/>
+                            <rect x="8" y="6" width="8" height="6" fill="#2E4A2E" rx="0"/>
+                            <rect x="8" y="0" width="8" height="6" fill="#1B3A2E" rx="0"/>
+                            <rect x="0" y="6" width="8" height="6" fill="#243A24" rx="0"/>
+                        </svg>
+                    </span>
+                    Satellite
+                </button>
+                <button class="basemap-btn" data-bm="osm">
+                    <span class="bm-icon">
+                        <svg viewBox="0 0 16 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="16" height="12" fill="#E8E0D8" rx="1"/>
+                            <path d="M0 8 Q4 5 8 7 Q12 9 16 6" stroke="#B0A898" stroke-width="1" fill="none"/>
+                            <rect x="3" y="3" width="4" height="3" fill="#C8B8A8" rx="0.5"/>
+                            <rect x="9" y="5" width="4" height="3" fill="#C8B8A8" rx="0.5"/>
+                        </svg>
+                    </span>
+                    OpenStreetMap
+                </button>
+                <button class="basemap-btn" data-bm="topo">
+                    <span class="bm-icon">
+                        <svg viewBox="0 0 16 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="16" height="12" fill="#D4E8C8" rx="1"/>
+                            <path d="M2 10 L6 4 L10 7 L14 2" stroke="#7CA870" stroke-width="1" fill="none" stroke-linejoin="round"/>
+                            <path d="M0 8 Q4 6 8 8 Q12 10 16 8" stroke="#A8C898" stroke-width="0.8" fill="none"/>
+                        </svg>
+                    </span>
+                    Topographic
+                </button>
+            </div>
+        </div>
+
+    </div><!-- /sidebar-body -->
+
+    <!-- Footer -->
+    <div class="sidebar-footer">
+        <p>
+            <strong>STPN Yogyakarta</strong> &middot; Program SPIP<br>
+            Sumber: BIG &middot; ATR/BPN &middot; TASWIL 2023<br>
+            Leaflet &middot; qgis2web export
+        </p>
+    </div>
+
+</aside><!-- /sidebar -->
+
+<!-- ================================================================
+     MAP AREA — right of sidebar
+================================================================ -->
+<div id="map-wrap">
+
+    <!-- Topbar: application toolbar -->
+    <div id="topbar">
+
+        <!-- Sidebar toggle — hamburger lines, VS Code icon style -->
+        <button id="sidebar-toggle" title="Toggle Panel">
+            <svg viewBox="0 0 13 10" xmlns="http://www.w3.org/2000/svg">
+                <line x1="0" y1="1"  x2="13" y2="1"/>
+                <line x1="0" y1="5"  x2="13" y2="5"/>
+                <line x1="0" y1="9"  x2="13" y2="9"/>
+            </svg>
+        </button>
+
+        <div class="tb-sep"></div>
+
+        <!-- Search -->
+        <div id="search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="11" cy="11" r="7.5"/>
+                <line x1="20" y1="20" x2="16.2" y2="16.2"/>
+            </svg>
+            <input type="text" id="search-input" placeholder="Cari kelurahan / desa...">
+            <div id="search-results"></div>
+        </div>
+
+        <!-- Spacer -->
+        <div style="flex:1; min-width:8px;"></div>
+
+        <!-- Active theme badge -->
+        <div id="active-theme-badge">
+            <div class="theme-dot"></div>
+            <span id="badge-text">Zona RTRW</span>
+        </div>
+
+        <div class="tb-sep"></div>
+
+        <!-- Zoom controls -->
+        <div id="zoom-controls">
+            <button class="zoom-btn" id="zoom-in"  title="Zoom In">+</button>
+            <button class="zoom-btn" id="zoom-out" title="Zoom Out">&#8722;</button>
+        </div>
+
+    </div><!-- /topbar -->
+
+    <!-- Leaflet map — top padding = --topbar-h (40px) -->
+    <div id="map" style="padding-top:40px;"></div>
+
+</div><!-- /map-wrap -->
+
+</div><!-- /app -->
+
+<!-- ============================================================
+     SCRIPTS
+============================================================ -->
+<script src="js/qgis2web_expressions.js"></script>
+<script src="js/leaflet.js"></script>
+<script src="js/L.Control.Layers.Tree.min.js"></script>
+<script src="js/leaflet.rotatedMarker.js"></script>
+<script src="js/leaflet.pattern.js"></script>
+<script src="js/leaflet.photon.js"></script>
+<script src="js/Autolinker.min.js"></script>
+<script src="data/Prov_Jambi_1.js"></script>
+
+<script>
+/* ============================================================
+   COLOR PALETTES PER FIELD
+============================================================ */
+const COLOR_MAP = {
+    ZONA_RTRW: {
+        'Industri':              '#E65100',   /* deep orange  — industrial  */
+        'Perdagangan dan Jasa':  '#C62828',   /* dark red     — commercial  */
+        'Perkebunan':            '#6A1E9F',   /* muted purple — plantation  */
+        'Permukiman':            '#1565C0',   /* dark blue    — settlement  */
+        'Pertanian':             '#2E7D32',   /* forest green — agriculture */
+        'RTH':                   '#558B2F',   /* olive green  — green space */
+        '__default__':           '#546E7A'    /* blue-grey    — unclassified*/
+    },
+    LANDUSE: {
+        'Industri':              '#E65100',
+        'Perdagangan':           '#C62828',
+        'Perkebunan':            '#6A1E9F',
+        'Permukiman':            '#1565C0',
+        'Sawah':                 '#00695C',   /* teal         — paddy field */
+        'Semak/Vegetasi':        '#558B2F',
+        '__default__':           '#546E7A'
+    },
+    STATUS: {
+        'Sesuai':       '#388E3C',   /* green  — conformant    */
+        'Tidak Sesuai': '#C62828',   /* red    — non-conformant*/
+        '__default__':  '#546E7A'
+    },
+    POTENSI: {
+        'Rendah':  '#388E3C',   /* green  — low risk    */
+        'Sedang':  '#F57F17',   /* amber  — medium risk */
+        'Tinggi':  '#C62828',   /* red    — high risk   */
+        '__default__': '#546E7A'
+    }
+};
+
+const FIELD_LABELS = {
+    ZONA_RTRW: 'Zona RTRW',
+    LANDUSE:   'Penggunaan Lahan',
+    STATUS:    'Status Kesesuaian',
+    POTENSI:   'Potensi Konflik'
+};
+
+/* ============================================================
+   MAP INIT — preserve qgis2web bounds exactly
+============================================================ */
+var map = L.map('map', {
+    zoomControl: false,
+    maxZoom: 28,
+    minZoom: 1,
+    preferCanvas: true
+}).fitBounds([
+    [-2.8210486665999412, 100.95978241489276],
+    [-0.6794402493999345, 104.67150262110736]
+]);
+
+var autolinker = new Autolinker({ truncate: { length: 30, location: 'smart' } });
+
+/* ============================================================
+   BASEMAPS
+============================================================ */
+var basemaps = {
+    dark: L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+        minZoom: 1, maxZoom: 28, minNativeZoom: 0, maxNativeZoom: 20, attribution: ''
+    }),
+    osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        minZoom: 1, maxZoom: 28, attribution: ''
+    }),
+    satellite: L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        minZoom: 1, maxZoom: 28, minNativeZoom: 0, maxNativeZoom: 23, attribution: ''
+    }),
+    topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+        minZoom: 1, maxZoom: 17, attribution: ''
+    })
+};
+
+var currentBasemap = 'dark';
+basemaps.dark.addTo(map);
+
+function switchBasemap(key) {
+    if (key === currentBasemap) return;
+    map.removeLayer(basemaps[currentBasemap]);
+    basemaps[key].addTo(map);
+    basemaps[key].bringToBack();
+    currentBasemap = key;
+
+    document.querySelectorAll('.basemap-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.bm === key);
+    });
+}
+
+/* ============================================================
+   CURRENT THEME STATE
+============================================================ */
+var currentField = 'ZONA_RTRW';
+var geoLayer = null;
+
+function getColor(field, value) {
+    var palette = COLOR_MAP[field];
+    if (!palette) return '#546E7A';
+    return palette[value] || palette['__default__'] || '#546E7A';
+}
+
+function styleFeature(feature) {
+    var val = feature.properties[currentField];
+    return {
+        pane:        'pane_Prov_Jambi_1',
+        opacity:     1,
+        color:       '#1A1A1A',       /* dark graphite outline */
+        dashArray:   '',
+        lineCap:     'butt',
+        lineJoin:    'miter',
+        weight:      0.7,
+        fill:        true,
+        fillOpacity: 0.78,
+        fillColor:   getColor(currentField, val),
+        interactive: true
+    };
+}
+
+/* ============================================================
+   POPUP BUILDER
+============================================================ */
+function buildPopup(props) {
+    /* Badge helpers — map values to flat status chips */
+    function statusBadge(val) {
+        if (!val) return val || '—';
+        var cls = val === 'Sesuai' ? 'pb-ok' : 'pb-danger';
+        return '<span class="pb ' + cls + '">' + val + '</span>';
+    }
+    function potensiBadge(val) {
+        if (!val) return '—';
+        var cls = val === 'Rendah' ? 'pb-ok' : (val === 'Sedang' ? 'pb-warn' : 'pb-danger');
+        return '<span class="pb ' + cls + '">' + val + '</span>';
+    }
+
+    var kd = props.WADMKD || props.NAMOBJ || '—';
+    var kc = props.WADMKC || props.WADMKC_1 || '—';
+    var kk = props.WADMKK || props.WADMKK_1 || '—';
+
+    function row(label, val) {
+        if (!val) return '';
+        return '<div class="pc-row">' +
+            '<div class="pc-key">' + label + '</div>' +
+            '<div class="pc-val">' + val + '</div>' +
+        '</div>';
+    }
+
+    return '<div class="pc-head">' +
+        '<div class="pc-title">' + kd + '</div>' +
+        '<div class="pc-sub">' + kc + ' &middot; ' + kk + '</div>' +
+    '</div>' +
+    '<div class="pc-body">' +
+        row('Kelurahan', kd) +
+        row('Kecamatan', kc) +
+        row('Kabupaten', kk) +
+        row('Zona RTRW', props.ZONA_RTRW) +
+        row('Land Use',  props.LANDUSE) +
+        (props.STATUS  ? row('Status',  statusBadge(props.STATUS))  : '') +
+        (props.POTENSI ? row('Potensi', potensiBadge(props.POTENSI)) : '') +
+        (props.LUASWH  ? row('Luas', parseFloat(props.LUASWH).toLocaleString('id-ID', {maximumFractionDigits:2}) + ' ha') : '') +
+    '</div>' +
+    '<div class="pc-foot">Klik fitur lain untuk data berbeda</div>';
+}
+
+/* ============================================================
+   GEOJSON LAYER — replace qgis2web popup with custom
+============================================================ */
+map.createPane('pane_Prov_Jambi_1');
+map.getPane('pane_Prov_Jambi_1').style.zIndex = 401;
+
+geoLayer = L.geoJson(json_Prov_Jambi_1, {
+    pane:       'pane_Prov_Jambi_1',
+    interactive: true,
+    style:      styleFeature,
+    onEachFeature: function(feature, layer) {
+        var props = feature.properties;
+        layer.on('click', function(e) {
+            L.popup({ maxWidth: 300, className: '' })
+                .setLatLng(e.latlng)
+                .setContent(buildPopup(props))
+                .openOn(map);
+        });
+
+        layer.on('mouseover', function() {
+            layer.setStyle({ weight: 1.8, color: '#CFCFCF', fillOpacity: 0.92 });
+            layer.bringToFront();
+        });
+        layer.on('mouseout', function() {
+            geoLayer.resetStyle(layer);
+        });
+    }
+}).addTo(map);
+
+/* ============================================================
+   LEGEND
+============================================================ */
+function buildLegend(field) {
+    var palette = COLOR_MAP[field];
+    if (!palette) return;
+
+    // Count occurrences
+    var counts = {};
+    json_Prov_Jambi_1.features.forEach(function(f) {
+        var v = f.properties[field] || '(Tidak ada data)';
+        counts[v] = (counts[v] || 0) + 1;
+    });
+
+    var container = document.getElementById('legend-container');
+    container.innerHTML = '';
+
+    // Build entries from palette first (to preserve order), then any uncovered
+    var entries = [];
+    Object.keys(palette).forEach(function(k) {
+        if (k === '__default__') return;
+        entries.push(k);
+    });
+    // Add any values not in palette
+    Object.keys(counts).forEach(function(v) {
+        if (!palette[v] && v !== '__default__') entries.push(v);
+    });
+
+    entries.forEach(function(k) {
+        if (!counts[k]) return; // skip if no data
+        var item = document.createElement('div');
+        item.className = 'legend-item';
+        item.innerHTML =
+            '<div class="legend-swatch" style="background:' + (palette[k] || palette['__default__']) + '"></div>' +
+            '<span class="legend-label">' + k + '</span>' +
+            '<span class="legend-count">' + (counts[k] || 0) + '</span>';
+        container.appendChild(item);
+    });
+}
+
+/* ============================================================
+   STATISTICS
+============================================================ */
+function updateStats(field) {
+    var counts = {};
+    json_Prov_Jambi_1.features.forEach(function(f) {
+        var v = f.properties[field] || '—';
+        counts[v] = (counts[v] || 0) + 1;
+    });
+
+    var total = json_Prov_Jambi_1.features.length;
+    var classes = Object.keys(counts).length;
+    var dominant = Object.keys(counts).reduce(function(a, b) {
+        return counts[a] > counts[b] ? a : b;
+    });
+
+    document.getElementById('stat-total').textContent = total.toLocaleString('id-ID');
+    document.getElementById('stat-classes').textContent = classes;
+    document.getElementById('stat-dominant').textContent = dominant;
+    var themeEl = document.getElementById('stat-theme');
+    if (themeEl) themeEl.textContent = FIELD_LABELS[field] || field;
+}
+
+/* ============================================================
+   FIELD SWITCHER
+============================================================ */
+function switchField(field) {
+    if (field === currentField) return;
+    currentField = field;
+
+    // Update button styles
+    document.querySelectorAll('.field-btn').forEach(function(b) {
+        b.classList.toggle('active', b.dataset.field === field);
+    });
+
+    // Update badge
+    document.getElementById('badge-text').textContent = FIELD_LABELS[field] || field;
+
+    // Re-style layer
+    geoLayer.eachLayer(function(layer) {
+        geoLayer.resetStyle(layer);
+    });
+
+    // Update legend and stats
+    buildLegend(field);
+    updateStats(field);
+}
+
+/* ============================================================
+   SIDEBAR TOGGLE
+============================================================ */
+var sidebarOpen = true;
+function toggleSidebar() {
+    var s = document.getElementById('sidebar');
+    sidebarOpen = !sidebarOpen;
+    s.classList.toggle('collapsed', !sidebarOpen);
+    setTimeout(function() { map.invalidateSize(); }, 250);
+}
+
+/* ============================================================
+   SEARCH
+============================================================ */
+function handleSearch(query) {
+    var box = document.getElementById('search-results');
+    query = query.trim().toLowerCase();
+
+    if (!query || query.length < 2) {
+        box.style.display = 'none';
+        return;
+    }
+
+    var results = [];
+    geoLayer.eachLayer(function(layer) {
+        var p = layer.feature.properties;
+        var name = (p.WADMKD || p.NAMOBJ || '').toLowerCase();
+        var kec  = (p.WADMKC || p.WADMKC_1 || '').toLowerCase();
+        if (name.includes(query) || kec.includes(query)) {
+            results.push({ layer: layer, props: p });
+        }
+    });
+
+    if (!results.length) {
+        box.innerHTML = '<div class="search-result-item">Tidak ditemukan hasil.</div>';
+        box.style.display = 'block';
+        return;
+    }
+
+    box.innerHTML = results.slice(0, 8).map(function(r) {
+        var p = r.props;
+        return '<div class="search-result-item" data-oid="' + p.OBJECTID + '">' +
+            '<strong>' + (p.WADMKD || p.NAMOBJ || '—') + '</strong>' +
+            '<span class="search-result-sub">' + (p.WADMKC || '—') + ' &middot; ' + (p.WADMKK || '—') + '</span>' +
+        '</div>';
+    }).join('');
+
+    box.querySelectorAll('.search-result-item[data-oid]').forEach(function(el) {
+        el.addEventListener('click', function() {
+            zoomToFeature(el.dataset.oid);
+        });
+    });
+    box.style.display = 'block';
+}
+
+function zoomToFeature(objectId) {
+    document.getElementById('search-results').style.display = 'none';
+    document.getElementById('search-input').value = '';
+
+    geoLayer.eachLayer(function(layer) {
+        if (String(layer.feature.properties.OBJECTID) === String(objectId)) {
+            var bounds = layer.getBounds();
+            map.fitBounds(bounds, { padding: [60, 60] });
+            // Trigger popup
+            setTimeout(function() {
+                map.openPopup(
+                    L.popup({ maxWidth: 300 })
+                        .setLatLng(bounds.getCenter())
+                        .setContent(buildPopup(layer.feature.properties))
+                );
+            }, 400);
+        }
+    });
+}
+
+// Close search on outside click
+document.addEventListener('click', function(e) {
+    if (!e.target.closest('#search-wrap')) {
+        document.getElementById('search-results').style.display = 'none';
+    }
+});
+
+/* ============================================================
+   INIT — wire all event listeners here, after scripts loaded
+============================================================ */
+
+// Field switcher buttons
+document.querySelectorAll('.field-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        switchField(btn.dataset.field);
+    });
+});
+
+// Basemap buttons
+document.querySelectorAll('.basemap-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        switchBasemap(btn.dataset.bm);
+    });
+});
+
+// Sidebar toggle
+document.getElementById('sidebar-toggle').addEventListener('click', toggleSidebar);
+
+// Zoom controls
+document.getElementById('zoom-in').addEventListener('click', function() { map.zoomIn(); });
+document.getElementById('zoom-out').addEventListener('click', function() { map.zoomOut(); });
+
+// Search input
+document.getElementById('search-input').addEventListener('input', function() {
+    handleSearch(this.value);
+});
+
+// Initial legend + stats
+buildLegend('ZONA_RTRW');
+updateStats('ZONA_RTRW');
+
+// Hide loading screen
+window.addEventListener('load', function() {
+    setTimeout(function() {
+        var l = document.getElementById('loading');
+        if (!l) return;
+        l.classList.add('hide');
+        setTimeout(function() { l.remove(); }, 400);
+    }, 1400);
+});
+</script>
+
+</body>
+</html>
